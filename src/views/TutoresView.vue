@@ -1,19 +1,23 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
+import { listarPets, listarTutores, normalizarPet } from '@/services/api';
 
 const tutores = ref([]);
 const pets = ref([]);
-const API_URL = 'http://localhost:3000';
+const erro = ref('');
 
 async function carregarDados() {
-  const [respostaTutores, respostaPets] = await Promise.all([
-    fetch(`${API_URL}/tutores`),
-    fetch(`${API_URL}/pets`),
-  ]);
-
-  tutores.value = await respostaTutores.json();
-  pets.value = await respostaPets.json();
+  try {
+    const [listaTutores, listaPets] = await Promise.all([
+      listarTutores(),
+      listarPets(),
+    ]);
+    tutores.value = listaTutores;
+    pets.value = listaPets.map(normalizarPet);
+  } catch (error) {
+    erro.value = error.message;
+  }
 }
 
 function petsDoTutor(tutorId) {
@@ -22,26 +26,7 @@ function petsDoTutor(tutorId) {
 
 function nomesDosPets(tutorId) {
   const petsTutor = petsDoTutor(tutorId);
-
-  return petsTutor.length > 0
-    ? petsTutor.map((pet) => pet.nome).join(', ')
-    : 'Nenhum pet';
-}
-
-async function excluirTutor(id) {
-  const confirmarExclusao = window.confirm(
-    'Deseja realmente excluir este tutor?',
-  );
-
-  if (!confirmarExclusao) {
-    return;
-  }
-
-  await fetch(`${API_URL}/tutores/${id}`, {
-    method: 'DELETE',
-  });
-
-  await carregarDados();
+  return petsTutor.length ? petsTutor.map((pet) => pet.nome).join(', ') : 'Nenhum pet';
 }
 
 onMounted(carregarDados);
@@ -54,52 +39,38 @@ onMounted(carregarDados);
       <p class="text-body-secondary mb-0">Listagem dos Tutores cadastrados.</p>
     </header>
 
-    <RouterLink
-      class="btn btn-outline-primary mb-3"
-      to="/tutores/novo"
-    >
+    <div v-if="erro" class="alert alert-danger" role="alert">
+      {{ erro }}. Verifique se a API FastAPI e o MySQL estão em execução.
+    </div>
+
+    <RouterLink class="btn btn-outline-primary mb-3" to="/tutores/novo">
       Novo tutor
     </RouterLink>
 
     <table class="table table-striped table-hover align-middle">
       <thead>
         <tr>
-          <th>ID</th>
-          <th>Nome</th>
-          <th>CPF/CNPJ</th>
-          <th>Telefone/ Celular/ WhatsApp</th>
-          <th>Email</th>
-          <th>Pets (Quantidade)</th>
-          <th>Nomes Pets</th>
-          <th>Ações</th>
+          <th>ID</th><th>Nome</th><th>CPF/CNPJ</th><th>Telefone</th><th>Email</th>
+          <th>Pets (Quantidade)</th><th>Nomes Pets</th><th>Ações</th>
         </tr>
       </thead>
       <tbody>
-        <tr
-          v-for="tutor in tutores"
-          :key="tutor.id"
-        >
+        <tr v-for="tutor in tutores" :key="tutor.id">
           <td>{{ tutor.id }}</td>
           <td>{{ tutor.nome }}</td>
-          <td>{{ tutor.cpf_cnpj ?? tutor.cpf }}</td>
+          <td>{{ tutor.cpf_cnpj }}</td>
           <td>{{ tutor.telefone }}</td>
           <td>{{ tutor.email }}</td>
           <td>{{ petsDoTutor(tutor.id).length }}</td>
           <td>{{ nomesDosPets(tutor.id) }}</td>
           <td>
-            <RouterLink
-              :to="`/tutores/${tutor.id}`"
-              class="btn btn-sm btn-outline-primary me-2"
-            >
+            <RouterLink :to="`/tutores/${tutor.id}`" class="btn btn-sm btn-outline-primary">
               Visualizar
             </RouterLink>
-            <button
-              class="btn btn-sm btn-outline-danger"
-              @click="excluirTutor(tutor.id)"
-            >
-              Excluir
-            </button>
           </td>
+        </tr>
+        <tr v-if="!erro && tutores.length === 0">
+          <td colspan="8" class="text-center">Nenhum tutor cadastrado.</td>
         </tr>
       </tbody>
     </table>

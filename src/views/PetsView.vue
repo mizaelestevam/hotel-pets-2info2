@@ -1,44 +1,28 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
+import { listarPets, listarTutores, normalizarPet } from '@/services/api';
 
-const pets = ref([]); // lista de pets vazia
-const tutores = ref([]); // lista de tutores vazia;
+const pets = ref([]);
+const tutores = ref([]);
+const erro = ref('');
 
-// chamando a minha API geral:
-const API_URL = 'http://localhost:3000';
-
-// chamar a minha API para listar todos os pets e tutores;
 async function carregarDados() {
-  const respostaPets = await fetch(`${API_URL}/pets`);
-  pets.value = await respostaPets.json();
-
-  const respostaTutores = await fetch(`${API_URL}/tutores`);
-  tutores.value = await respostaTutores.json();
-
-  console.table(pets.value);
-  console.table(tutores.value);
-}
-
-// exibir o nome do tutor
-function nomeDoTutor(tutorId) {
-  for (const tutor of tutores.value) {
-    if (tutor.id === tutorId) {
-      return tutor.nome;
-    }
+  try {
+    const [listaPets, listaTutores] = await Promise.all([
+      listarPets(),
+      listarTutores(),
+    ]);
+    pets.value = listaPets.map(normalizarPet);
+    tutores.value = listaTutores;
+  } catch (error) {
+    erro.value = error.message;
   }
-  return 'Oopps, Tutor não encontrado!';
 }
 
-async function excluirPet(id) {
-const confirmarExclusao = window.confirm('Deseja realmente excluir este pet?');
-
-if (confirmarExclusao) {
-  await fetch(`${API_URL}/pets/${id}`, {
-    method: 'DELETE',
-  });
-  await carregarDados(); // Recarregar os dados após a exclusão
-}
+function nomeDoTutor(tutorId) {
+  return tutores.value.find((tutor) => String(tutor.id) === String(tutorId))?.nome
+    || 'Tutor não encontrado';
 }
 
 onMounted(carregarDados);
@@ -48,42 +32,28 @@ onMounted(carregarDados);
   <div>
     <header class="mb-4">
       <h1 class="text-2xl font-bold">Listagem de Pets</h1>
-      <p class="text-body-secondary mb-0">
-        Listagem dos Pets cadastrados no sistema.
-      </p>
+      <p class="text-body-secondary mb-0">Listagem dos Pets cadastrados no sistema.</p>
     </header>
 
-    <RouterLink
-      class="btn btn-outline-primary"
-      to="pets/novo"
-    >
-      Novo pet
-    </RouterLink>
+    <div v-if="erro" class="alert alert-danger" role="alert">
+      {{ erro }}. Verifique se a API FastAPI e o MySQL estão em execução.
+    </div>
+
+    <RouterLink class="btn btn-outline-primary mb-3" to="/pets/novo">Novo pet</RouterLink>
 
     <table class="table table-striped table-hover">
-      <thead>
-        <tr>
-          <th>id</th>
-          <th>Nome</th>
-          <th>Espécie</th>
-          <th>Tutor</th>
-          <th>ações</th>
-        </tr>
-      </thead>
+      <thead><tr><th>ID</th><th>Nome</th><th>Espécie</th><th>Tutor</th><th>Ações</th></tr></thead>
       <tbody>
-        <tr
-          v-for="pet in pets"
-          :key="pet.id"
-        >
+        <tr v-for="pet in pets" :key="pet.id">
           <td>{{ pet.id }}</td>
           <td>{{ pet.nome }}</td>
           <td>{{ pet.especie }}</td>
           <td>{{ nomeDoTutor(pet.tutorId) }}</td>
           <td>
-            <RouterLink :to="`/pets/${pet.id}`">Visualizar</RouterLink>
-            <button class="btn btn-danger" @click="excluirPet(pet.id)">Excluir</button>
+            <RouterLink :to="`/pets/${pet.id}`" class="btn btn-sm btn-outline-primary">Visualizar</RouterLink>
           </td>
         </tr>
+        <tr v-if="!erro && pets.length === 0"><td colspan="5" class="text-center">Nenhum pet cadastrado.</td></tr>
       </tbody>
     </table>
   </div>

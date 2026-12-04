@@ -1,47 +1,38 @@
 <script setup>
-import { onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { ref, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { consultarPet, consultarTutor } from '@/services/api';
 
-const route = useRoute(); // chamando meu router
-const API_URL = 'http://localhost:3000';
-
+const route = useRoute();
 const pet = ref(null);
 const tutor = ref(null);
+const erro = ref('');
 
 async function carregarPet() {
-// pegando o id do pet que esta na url do negavor;
-const idPet = route.params.id;
-
-// chamando a API para buscar pet pelo id;
-const respostaPet = await fetch(`${API_URL}/pets/${idPet}`);
-console.log('respostaPet', respostaPet);
-
-//convertendo a resposta da API para JSON;
-pet.value= await respostaPet.json();
-console.log('pet.value', pet.value);
-
-// chamando a API para buscar o tutor pelo id;
-const respostaTutor = await fetch(`${API_URL}/tutores/${pet.value.tutorId}`);
-tutor.value = await respostaTutor.json();
-console.log('Tutor, tudo.value', tutor.value);
+  pet.value = null;
+  tutor.value = null;
+  erro.value = '';
+  try {
+    const petEncontrado = await consultarPet(route.params.id);
+    pet.value = petEncontrado;
+    tutor.value = await consultarTutor(petEncontrado.tutor_id ?? petEncontrado.tutorId);
+  } catch (error) {
+    erro.value = error.message;
+  }
 }
 
-onMounted(carregarPet)
+watch(() => route.params.id, carregarPet, { immediate: true });
 </script>
 
 <template>
-<section v-if="pet === null">
-<p>Carregando...</p>
-</section>
-
-<section v-else>
-
-
-<h1>Nome do Pet: {{pet.nome}}</h1>
-<p>Tutor: {{ tutor?.nome }}</p>
-
-<h5>Espécie: {{ pet.especie }}</h5>
-</section>
-
+  <section class="container py-4">
+    <RouterLink to="/pets" class="btn btn-outline-secondary mb-3">Voltar para Pets</RouterLink>
+    <p v-if="erro" class="alert alert-danger" role="alert">{{ erro }}</p>
+    <p v-else-if="pet === null">Carregando...</p>
+    <div v-else>
+      <h1>Nome do Pet: {{ pet.nome }}</h1>
+      <p>Espécie: {{ pet.especie }}</p>
+      <p v-if="tutor">Tutor: <RouterLink :to="`/tutores/${tutor.id}`">{{ tutor.nome }}</RouterLink></p>
+    </div>
+  </section>
 </template>
-
